@@ -1,27 +1,57 @@
+"""Datasets and loaders. Images are in [0, 1] with no further normalisation."""
+
 import torch
-import torchvision.transforms as transforms
-import torchvision.datasets as datasets
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, TensorDataset
+from torchvision import datasets, transforms
 
-def get_cifar10_loaders(batch_size=128, num_workers=2, root="./data"):
+from vqstudy.config import DataConfig, ModelConfig
+
+ImageLoader = DataLoader[tuple[torch.Tensor, ...]]
+
+
+def build_loaders(
+    data: DataConfig, model: ModelConfig, seed: int
+) -> tuple[ImageLoader, ImageLoader]:
+    """Return ``(train, validation)`` loaders yielding ``(images, labels)``.
+
+    Raises
+    ------
+    FileNotFoundError
+        If CIFAR-10 is missing under ``data.root`` and ``data.download`` is false.
     """
-    Returns training and validation dataloaders for CIFAR-10.
-    """
-    training_transformer = transforms.Compose([
-        transforms.RandomHorizontalFlip(),
-        transforms.ToTensor(),
-        transforms.Normalize((0.5,0.5,0.5), (0.5,0.5,0.5))
-    ])
-    
-    validation_transformer = transforms.Compose([
-        transforms.ToTensor(),
-        transforms.Normalize((0.5,0.5,0.5), (0.5,0.5,0.5))
-    ])
+    if data.name == "random":
+        return _random_loaders(data, model, seed)
+    return _cifar10_loaders(data, seed)
 
-    training_set = datasets.CIFAR10(root=root, train=True, download=True, transform=training_transformer)
-    validation_set = datasets.CIFAR10(root=root, train=False, download=True, transform=validation_transformer)
 
-    training_loader = DataLoader(training_set, batch_size=batch_size, shuffle=True, num_workers=num_workers, pin_memory=True)
-    validation_loader = DataLoader(validation_set, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=True)
+def _random_loaders(
+    data: DataConfig, model: ModelConfig, seed: int
+) -> tuple[ImageLoader, ImageLoader]:
+    generator = torch.Generator().manual_seed(seed)
+    shape = (data.num_random_images, model.in_channels, model.image_size, model.image_size)
+    images = torch.rand(shape, generator=generator)
+    labels = torch.zeros(len(images), dtype=torch.long)
+    dataset = TensorDataset(images, labels)
+    train = DataLoader(dataset, data.batch_size, shuffle=True, generator=generator)
+    return train, DataLoader(dataset, data.batch_size)
 
-    return training_loader, validation_loader
+
+def _cifar10_loaders(data: DataConfig, seed: int) -> tuple[ImageLoader, ImageLoader]:
+    transform = transforms.ToTensor()
+    try:
+        train_set = datasets.CIFAR10(data.root, True, transform, download=data.download)
+        val_set = datasets.CIFAR10(data.root, False, transform, download=data.download)
+    except RuntimeError as error:
+        raise FileNotFoundError(
+            f"CIFAR-10 not found under {data.root}; set data.download: true to fetch it"
+        ) from error
+    generator = torch.Generator().manual_seed(seed)
+    train = DataLoader(
+        train_set,
+        data.batch_size,
+        shuffle=True,
+        num_workers=data.num_workers,
+        generator=generator,
+    )
+    val = DataLoader(val_set, data.batch_size, num_workers=data.num_workers)
+    return train, val
