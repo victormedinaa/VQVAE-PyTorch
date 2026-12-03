@@ -1,5 +1,7 @@
 # vqstudy
 
+[![ci](https://github.com/victormedinaa/VQVAE-PyTorch/actions/workflows/ci.yml/badge.svg)](https://github.com/victormedinaa/VQVAE-PyTorch/actions/workflows/ci.yml)
+
 A single-level VQ-VAE in PyTorch, being built into an equal-budget comparison of codebook-collapse mitigations.
 
 ## Question
@@ -27,7 +29,19 @@ uv run vqstudy smoke
 uv run vqstudy train --config configs/cifar10.yaml
 ```
 
-The lock file pins CPU wheels of PyTorch on Linux.
+The lock file pins CPU wheels of PyTorch on Linux, and CI runs on CPU.
+
+### Optional GPU install
+
+For CIFAR-10 training on a CUDA machine, replace the CPU wheels with CUDA wheels from the PyTorch index. Pick the CUDA version (`cu124` below) that matches your driver; the available builds are listed at https://download.pytorch.org/whl/.
+
+```bash
+uv sync
+uv pip install --reinstall torch torchvision --index-url https://download.pytorch.org/whl/cu124
+uv run --no-sync vqstudy train --config configs/cifar10.yaml
+```
+
+`--no-sync` stops `uv run` from restoring the locked CPU wheels. I have not tested this path on a GPU.
 
 ## Method
 
