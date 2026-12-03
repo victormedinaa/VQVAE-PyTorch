@@ -3,6 +3,9 @@ name = "vqstudy"
 version = "0.1.0"
 description = "Controlled comparison of codebook-collapse mitigations in VQ-VAEs."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Victor Medina" }]
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.0",
