@@ -1,20 +1,27 @@
-model:
-  in_channels: 1
-  image_size: 28
-  hidden_channels: 32
-  residual_hidden_channels: 8
-  num_residual_layers: 1
-  embedding_dim: 16
-  num_embeddings: 64
-  commitment_cost: 0.25
-data:
-  name: random
-  batch_size: 16
-  num_random_images: 64
-train:
-  steps: 20
-  learning_rate: 0.001
-  log_every: 5
-  seed: 0
-  device: cpu
+base:
+  model:
+    in_channels: 1
+    image_size: 28
+    hidden_channels: 32
+    residual_hidden_channels: 8
+    num_residual_layers: 1
+    num_downsamples: 2
+    embedding_dim: 16
+  data:
+    name: random
+    batch_size: 16
+    num_random_images: 64
+  train:
+    steps: 20
+    learning_rate: 0.001
+    log_every: 5
+  output_dir: results/smoke
 output_dir: results/smoke
+variants:
+  - {name: vq, quantizer: vq}
+  - {name: ema, quantizer: ema}
+  - {name: restart, quantizer: restart}
+  - {name: factorized, quantizer: factorized}
+  - {name: fsq, quantizer: fsq}
+codebook_sizes: [64]
+seeds: [0]

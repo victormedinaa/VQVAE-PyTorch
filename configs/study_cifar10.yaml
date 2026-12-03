@@ -1,0 +1,35 @@
+base:
+  model:
+    in_channels: 3
+    image_size: 32
+    hidden_channels: 128
+    residual_hidden_channels: 32
+    num_residual_layers: 2
+    num_downsamples: 2
+    embedding_dim: 64
+  data:
+    name: cifar10
+    root: data
+    batch_size: 128
+    download: true
+  train:
+    steps: 20000
+    learning_rate: 0.001
+    log_every: 100
+    device: cuda
+  evaluation:
+    fid: true
+  output_dir: results/cifar10_study
+output_dir: results/cifar10_study
+variants:
+  - {name: vq, quantizer: vq}
+  - {name: ema, quantizer: ema}
+  - {name: restart, quantizer: restart}
+  - {name: factorized, quantizer: factorized}
+  - {name: fsq, quantizer: fsq}
+codebook_sizes: [512, 1024, 8192]
+seeds: [0, 1, 2]
+fsq_levels:
+  512: [8, 8, 8]
+  1024: [8, 8, 4, 4]
+  8192: [8, 8, 8, 4, 4]

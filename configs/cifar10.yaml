@@ -4,9 +4,11 @@ model:
   hidden_channels: 128
   residual_hidden_channels: 32
   num_residual_layers: 2
+  num_downsamples: 2
   embedding_dim: 64
-  num_embeddings: 512
-  commitment_cost: 0.25
+  quantizer:
+    name: vq
+    num_embeddings: 512
 data:
   name: cifar10
   root: data
@@ -17,5 +19,6 @@ train:
   learning_rate: 0.001
   log_every: 100
   seed: 0
-  device: cpu
+evaluation:
+  fid: true
 output_dir: results/cifar10
