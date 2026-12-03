@@ -1,95 +1,62 @@
-# Hierarchical Vector Quantized Variational Autoencoder (VQ-VAE)
+# vqstudy
 
-## 1. Abstract
+A single-level VQ-VAE in PyTorch, being built into an equal-budget comparison of codebook-collapse mitigations.
 
-This repository contains a PyTorch implementation of a **Vector Quantized Variational Autoencoder (VQ-VAE)**, a powerful generative model that combines the strengths of autoencoders with the ability to learn discrete latent representations. Unlike traditional Variational Autoencoders (VAEs), which suffer from "posterior collapse" and blurry reconstructions due to continuous Gaussian priors, VQ-VAE learns a discrete codebook of latent embeddings. This allows for high-fidelity image reconstruction and subsequent high-quality generation when paired with an autoregressive prior (e.g., PixelCNN or Transformer) over the discrete latents.
+## Question
 
-This implementation focuses on modularity and reproducibility, targeting the **CIFAR-10** dataset (scalable to ImageNet) and features Deep Residual Convolutional Networks for both the Encoder and Decoder.
+Which mitigation keeps a VQ-VAE codebook in use at the same step budget, encoder and optimiser: plain VQ, EMA updates, dead-code restarts, factorised l2-normalised codes, or FSQ? I want the answer as code usage and perplexity curves over training, not only a final number.
 
-## 2. Methodology
+Status: only plain VQ with a straight-through estimator and commitment cost 0.25 is implemented. The four other variants, the health diagnostics, the evaluation metrics and the study itself are not written yet. No results exist.
 
-### 2.1. Vector Quantized Variational Autoencoder
+| Result | Value |
+|---|---|
+| Fraction of codes used over training, 5 variants x 3 codebook sizes, Fashion-MNIST | pending |
+| Test PSNR, SSIM, perplexity, dead codes per variant | pending |
+| CIFAR-10 rFID | pending |
 
-The VQ-VAE consists of three main components:
-1.  **Encoder** $E(x)$: Maps the input image $x$ to a continuous latent variable $z_e(x)$.
-2.  **Vector Quantizer**: Maps $z_e(x)$ to the nearest embedding vector $e_k$ from a discrete codebook $E = \{e_1, ..., e_K\}$.
-3.  **Decoder** $D(z_q)$: Reconstructs the image $\hat{x}$ from the quantized latent $z_q(x)$.
-
-#### 2.2. Loss Function
-
-The objective function optimizes three terms:
-
-$$ L = \underbrace{|| x - D(z_q(x)) ||_2^2}_{\text{Reconstruction Loss}} + \underbrace{||sg[z_e(x)] - e ||_2^2}_{\text{Codebook Loss}} + \beta \underbrace{||z_e(x) - sg[e]||_2^2}_{\text{Commitment Loss}} $$
-
-Where:
-- $sg[\cdot]$ denotes the stop-gradient operator.
-- The **Reconstruction Loss** ensures high fidelity given the quantized latent.
-- The **Codebook Loss** updates the dictionary vectors to move towards the encoder outputs.
-- The **Commitment Loss** ensures the encoder outputs stay close to the chosen codebook vectors, controlled by $\beta$.
-
-Gradient backpropagation through the non-differentiable quantization step is achieved using the **Straight-Through Estimator (STE)**, where $\nabla_z L = \nabla_{z_q} L$.
-
-### 3. Architecture Details
-
-- **Residual Blocks**: Used in both Encoder and Decoder to allow deep architectures without vanishing gradients.
-- **Strided Convolutions**: Downsampling in Encoder (spatial compression not pooling).
-- **Transposed Convolutions**: Upsampling in Decoder.
-
-## 4. Project Structure
-
-The project is structured as a compliant Python package:
-
-```text
-.
-├── configs/            # Configuration files
-├── src/
-│   ├── dataset.py      # CIFAR-10 DataModule with normalization
-│   ├── model.py        # VQ-VAE Implementation (Encoder, Decoder, VQ)
-│   ├── trainer.py      # Training loop implementation
-│   └── utils.py        # Visualization utilities
-├── train.py            # Main entry point
-├── requirements.txt    # Vulnerability-free dependencies
-└── README.md           # Research documentation
-```
-
-## 5. Getting Started
-
-### Prerequisites
-
-Clone the repository and set up a virtual environment (recommended):
+## Quickstart
 
 ```bash
-# Create a virtual environment
-python3 -m venv venv
-
-# Activate it
-source venv/bin/activate  # On macOS/Linux
-
-# Install dependencies
-pip install -r requirements.txt
+uv sync
+uv run vqstudy smoke
 ```
 
-### Training
-
-To train the model on CIFAR-10 with default hyperparameters:
+`smoke` trains 20 steps on random 28x28 tensors on CPU, prints loss, VQ loss and perplexity, and writes `resolved_config.yaml` and `reconstructions.png` to `results/smoke/`. Configs are YAML files validated by pydantic; see `configs/`. CIFAR-10 training needs a download:
 
 ```bash
-# Using the venv python directly
-./venv/bin/python train.py --epochs 50 --batch_size 128
+uv run vqstudy train --config configs/cifar10.yaml
 ```
 
-### Results
+The lock file pins CPU wheels of PyTorch on Linux.
 
-The training script will output reconstruction grids to the `results/` directory every epoch.
-- `epoch_N_orig.png`: Batch of original images.
-- `epoch_N_recon.png`: Corresponding reconstructions.
+## Method
 
-## 6. Future Work / Extensions
+The encoder downsamples by 4 with two stride-2 convolutions and a residual stack. A 1x1 convolution projects to the code dimension, each position is replaced by its nearest codebook row, and the decoder upsamples back. The loss is
 
-- **PixelCNN Prior**: Train an autoregressive model on the learned discrete latents $z_q$ to sample new unique images.
-- **Hierarchical VQ-VAE-2**: Implement multi-scale latents for higher resolution (e.g., 256x256 or 1024x1024).
+L = MSE(x, x_hat) + ||sg[z] - e||^2 + 0.25 ||z - sg[e]||^2
 
-## 7. References
+where sg is stop-gradient. Gradients pass through the quantiser by the straight-through estimator (van den Oord et al., 2017). Images stay in [0, 1] and the reconstruction term is plain MSE; I removed an earlier division by the per-batch variance, see `docs/decisions.md`.
 
-- Van den Oord, A., et al. "Neural Discrete Representation Learning." *Advances in Neural Information Processing Systems*, 2017.
-- Razavi, A., et al. "Generating Diverse High-Fidelity Images with VQ-VAE-2." *NeurIPS*, 2019.
+Random smoke inputs with the default tiny codebook initialisation, uniform in (-1/K, 1/K), gave a perplexity of 1.00 at steps 10 to 20 of the smoke run. That is the collapse the study is meant to measure, seen here on noise only.
+
+## Related work
+
+lucidrains' [vector-quantize-pytorch](https://github.com/lucidrains/vector-quantize-pytorch) and [vqtorch](https://github.com/minyoungg/vqtorch) provide several of these mitigations as library components. Huh et al. ([arXiv:2305.08842](https://arxiv.org/abs/2305.08842)) and Reyhanian and Wiskott ([arXiv:2601.22244](https://arxiv.org/abs/2601.22244)) argue for single methods or ask a different question. This repository will compare five under one protocol. I did not find a public source that benchmarks them together with per-step usage curves; that is a negative search result from 2026-12-03 and not exhaustive.
+
+## Development
+
+```bash
+uv run ruff check . && uv run ruff format --check .
+uv run mypy src
+uv run pytest
+```
+
+## Limitations
+
+Single-level latent only. No generative prior and no sampling code. Images must have a side divisible by 4.
+
+## References
+
+- van den Oord, Vinyals, Kavukcuoglu (2017). Neural discrete representation learning. [arXiv:1711.00937](https://arxiv.org/abs/1711.00937).
+- Huh, Cheung, Agrawal, Isola (2023). Straightening out the straight-through estimator. [arXiv:2305.08842](https://arxiv.org/abs/2305.08842).
+- Mentzer et al. (2023). Finite scalar quantization: VQ-VAE made simple. [arXiv:2309.15505](https://arxiv.org/abs/2309.15505).
