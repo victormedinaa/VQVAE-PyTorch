@@ -1,0 +1,32 @@
+base:
+  model:
+    in_channels: 1
+    image_size: 28
+    hidden_channels: 64
+    residual_hidden_channels: 16
+    num_residual_layers: 1
+    num_downsamples: 2
+    embedding_dim: 32
+  data:
+    name: fashion_mnist
+    root: data
+    batch_size: 64
+    download: true
+  train:
+    steps: 6000
+    learning_rate: 0.001
+    log_every: 50
+  output_dir: results/study_cpu
+output_dir: results/study_cpu
+variants:
+  - {name: vq, quantizer: vq}
+  - {name: ema, quantizer: ema}
+  - {name: restart, quantizer: restart}
+  - {name: factorized, quantizer: factorized}
+  - {name: fsq, quantizer: fsq}
+codebook_sizes: [512, 1024, 8192]
+seeds: [0, 1, 2]
+fsq_levels:
+  512: [8, 8, 8]
+  1024: [8, 8, 4, 4]
+  8192: [8, 8, 8, 4, 4]

@@ -1,7 +1,23 @@
 """Residual building blocks shared by the encoder and the decoder."""
 
+from dataclasses import dataclass
+
 import torch
 from torch import nn
+
+
+@dataclass(frozen=True)
+class StackSpec:
+    """Width and depth shared by the encoder and the decoder.
+
+    ``num_resamplings`` is the number of stride-2 stages: convolutions in the
+    encoder, transposed convolutions in the decoder.
+    """
+
+    hidden_channels: int
+    num_resamplings: int
+    num_residual_layers: int
+    residual_hidden_channels: int
 
 
 class ResidualBlock(nn.Module):
