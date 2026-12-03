@@ -1,87 +1,117 @@
+"""Step-based training and validation of a VQ-VAE."""
+
+import logging
+import random
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+import numpy as np
 import torch
-import torch.optim as optim
-import os
-import time
-from tqdm import tqdm
-from .utils import show_img_grid
+import yaml
+from torch.nn.functional import mse_loss
+from torchvision.utils import save_image
 
-class VQVAETrainer:
-    def __init__(self, model, train_loader, val_loader, learning_rate=1e-3, device="cpu", save_dir="results"):
-        self.model = model.to(device)
-        self.train_loader = train_loader
-        self.val_loader = val_loader
-        self.optimizer = optim.Adam(self.model.parameters(), lr=learning_rate)
-        self.device = device
-        self.save_dir = save_dir
-        
-        os.makedirs(self.save_dir, exist_ok=True)
-        
-    def train_epoch(self, epoch):
-        self.model.train()
-        train_loss = 0.0
-        train_recon_error = 0.0
-        train_perplexity = 0.0
-        
-        start_time = time.time()
-        pbar = tqdm(self.train_loader, desc=f"Epoch {epoch} [Train]")
-        
-        for i, (data, _) in enumerate(pbar):
-            data = data.to(self.device)
-            self.optimizer.zero_grad()
-            
-            vq_loss, data_recon, perplexity = self.model(data)
-            recon_error = torch.mean((data_recon - data)**2) / torch.var(data) # Normalized MSE
-            
-            loss = recon_error + vq_loss
-            loss.backward()
-            self.optimizer.step()
-            
-            train_loss += loss.item()
-            train_recon_error += recon_error.item()
-            train_perplexity += perplexity.item()
-            
-            if (i+1) % 100 == 0:
-                 pbar.set_postfix({"Loss": loss.item(), "Recon": recon_error.item(), "Perplexity": perplexity.item()})
-        
-        avg_loss = train_loss / len(self.train_loader)
-        avg_recon = train_recon_error / len(self.train_loader)
-        avg_perp = train_perplexity / len(self.train_loader)
-        
-        print(f"Epoch {epoch} Done. Loss: {avg_loss:.4f}, ReconError: {avg_recon:.4f}, Perplexity: {avg_perp:.4f}, Time: {time.time()-start_time:.2f}s")
-        
-    def evaluate(self, epoch):
-        self.model.eval()
-        val_loss = 0.0
-        val_recon = 0.0
-        val_perp = 0.0
-        
-        with torch.no_grad():
-            for data, _ in self.val_loader:
-                data = data.to(self.device)
-                vq_loss, data_recon, perplexity = self.model(data)
-                
-                recon_error = torch.mean((data_recon - data)**2) / torch.var(data)
-                loss = recon_error + vq_loss
-                
-                val_loss += loss.item()
-                val_recon += recon_error.item()
-                val_perp += perplexity.item()
-        
-        avg_loss = val_loss / len(self.val_loader)
-        print(f"Epoch {epoch} [Val] Loss: {avg_loss:.4f}, ReconError: {val_recon/len(self.val_loader):.4f}, Perplexity: {val_perp/len(self.val_loader):.4f}")
-        
-        # Visualize reconstruction
-        data, _ = next(iter(self.val_loader))
-        data = data.to(self.device)
-        _, data_recon, _ = self.model(data)
-        
-        show_img_grid(data, title=f"Epoch {epoch} - Original", save_path=os.path.join(self.save_dir, f"epoch_{epoch}_orig.png"))
-        show_img_grid(data_recon, title=f"Epoch {epoch} - Recon", save_path=os.path.join(self.save_dir, f"epoch_{epoch}_recon.png"))
+from vqstudy.config import RunConfig
+from vqstudy.data import ImageLoader, build_loaders
+from vqstudy.model import VQVAE
 
-    def fit(self, epochs):
-        for epoch in range(1, epochs + 1):
-            self.train_epoch(epoch)
-            self.evaluate(epoch)
-            
-            # Save model
-            torch.save(self.model.state_dict(), os.path.join(self.save_dir, f"vqvae_epoch_{epoch}.pth"))
+logger = logging.getLogger(__name__)
+
+GRID_IMAGES = 8
+
+
+@dataclass(frozen=True)
+class RunResult:
+    """Final numbers of one run. ``val_mse`` is per element on [0, 1] images."""
+
+    final_train_mse: float
+    val_mse: float
+
+
+def set_seed(seed: int) -> None:
+    """Seed ``random``, NumPy and PyTorch."""
+    random.seed(seed)
+    np.random.seed(seed)  # noqa: NPY002
+    torch.manual_seed(seed)
+
+
+def reconstruction_loss(recon: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+    """Plain mean squared error between images in [0, 1], with no variance scaling."""
+    return mse_loss(recon, target)
+
+
+def _cycle(loader: ImageLoader) -> Iterator[torch.Tensor]:
+    while True:
+        for images, _ in loader:
+            yield images
+
+
+@torch.no_grad()
+def evaluate(model: VQVAE, loader: ImageLoader, device: torch.device) -> float:
+    """Mean squared error per element over the whole loader.
+
+    Squared errors are summed and divided by the element count, so a short
+    last batch does not get extra weight.
+    """
+    model.eval()
+    total, count = 0.0, 0
+    for batch, _ in loader:
+        images = batch.to(device)
+        _, recon, _ = model(images)
+        total += mse_loss(recon, images, reduction="sum").item()
+        count += images.numel()
+    return total / count
+
+
+def train(config: RunConfig) -> RunResult:
+    """Train for ``config.train.steps`` steps and write outputs to ``config.output_dir``.
+
+    The output directory receives ``resolved_config.yaml`` and
+    ``reconstructions.png`` (originals above reconstructions).
+    """
+    settings = config.train
+    set_seed(settings.seed)
+    device = torch.device(settings.device)
+    train_loader, val_loader = build_loaders(config.data, config.model, settings.seed)
+    model = VQVAE(config.model).to(device)
+    optimizer = torch.optim.Adam(model.parameters(), lr=settings.learning_rate)
+
+    config.output_dir.mkdir(parents=True, exist_ok=True)
+    (config.output_dir / "resolved_config.yaml").write_text(
+        yaml.safe_dump(config.model_dump(mode="json"))
+    )
+
+    batches = _cycle(train_loader)
+    mse = float("nan")
+    model.train()
+    for step in range(1, settings.steps + 1):
+        images = next(batches).to(device)
+        vq_loss, recon, perplexity = model(images)
+        recon_loss = reconstruction_loss(recon, images)
+        optimizer.zero_grad()
+        (recon_loss + vq_loss).backward()
+        optimizer.step()
+        mse = recon_loss.item()
+        if step % settings.log_every == 0 or step == settings.steps:
+            logger.info(
+                "step=%d mse=%.5f vq_loss=%.5f perplexity=%.2f",
+                step,
+                mse,
+                vq_loss.item(),
+                perplexity.item(),
+            )
+
+    val_mse = evaluate(model, val_loader, device)
+    _save_reconstructions(model, val_loader, device, config)
+    return RunResult(final_train_mse=mse, val_mse=val_mse)
+
+
+@torch.no_grad()
+def _save_reconstructions(
+    model: VQVAE, loader: ImageLoader, device: torch.device, config: RunConfig
+) -> None:
+    model.eval()
+    images = next(iter(loader))[0][:GRID_IMAGES].to(device)
+    _, recon, _ = model(images)
+    grid = torch.cat([images, recon.clamp(0, 1)])
+    save_image(grid, config.output_dir / "reconstructions.png", nrow=len(images))
