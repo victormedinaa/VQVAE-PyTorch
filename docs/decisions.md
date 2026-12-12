@@ -86,7 +86,7 @@ Consequence: the sweep run on 2026-12-12 selected 3e-3 for all five variants. Va
 | factorized | 0.01070 | 0.00784 | 0.00704 | 0.01153 |
 | fsq | 0.00736 | 0.00592 | 0.00574 | 0.08845 |
 
-At 1e-2 every variant except factorized collapsed to a single code; 3e-3 is therefore an interior optimum of the grid. `configs/study_cpu.yaml` sets it per variant.
+At 1e-2, vq, ema and fsq used a single code on validation (perplexity 1.0, 1 of 512 codes), restart used 5 codes (perplexity 3.2), and factorized used 13 codes (perplexity 12.5). 3e-3 is therefore an interior optimum of the grid for every variant. `configs/study_cpu.yaml` sets it per variant.
 
 ## rFID weights
 
