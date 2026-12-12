@@ -19,11 +19,11 @@ base:
   output_dir: results/study_cpu
 output_dir: results/study_cpu
 variants:
-  - {name: vq, quantizer: vq}
-  - {name: ema, quantizer: ema}
-  - {name: restart, quantizer: restart}
-  - {name: factorized, quantizer: factorized}
-  - {name: fsq, quantizer: fsq}
+  - {name: vq, quantizer: vq, learning_rate: 3e-3}
+  - {name: ema, quantizer: ema, learning_rate: 3e-3}
+  - {name: restart, quantizer: restart, learning_rate: 3e-3}
+  - {name: factorized, quantizer: factorized, learning_rate: 3e-3}
+  - {name: fsq, quantizer: fsq, learning_rate: 3e-3}
 codebook_sizes: [512, 1024, 8192]
 seeds: [0, 1, 2]
 fsq_levels:
