@@ -87,7 +87,7 @@ lucidrains' [vector-quantize-pytorch](https://github.com/lucidrains/vector-quant
 
 - No results yet. The README tables stay `pending` until the committed scripts have run on real outputs.
 - Single-level latent, no generative prior and no sampling. An autoregressive prior over the indices is future work and a different project.
-- Learning rates are shared across variants until the sweep has run; the first study run therefore uses 1e-3 for everyone.
+- The study uses 3e-3 for every variant, the rate with the lowest validation MSE in a one-seed sweep at K=512 (`uv run vqstudy study --config configs/lr_sweep_cpu.yaml`, then `uv run python scripts/select_learning_rates.py`). One seed and one codebook size: the choice may not be best at K=8192.
 - Restart and EMA add hyperparameters and compute that the equal step budget hides. Wall-clock per step is logged in every run.
 - FSQ levels are my choice of exact implicit sizes, not the paper's table.
 - Training is seeded but not bitwise reproducible across machines or thread counts.

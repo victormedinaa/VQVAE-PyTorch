@@ -76,6 +76,18 @@ Context: restart and EMA add hyperparameters and compute, so one shared learning
 
 Choice: step count, batch size and optimiser are fixed. `configs/lr_sweep_cpu.yaml` runs each variant at four learning rates (3e-4, 1e-3, 3e-3, 1e-2) on the held-out validation split with one seed; the study config takes the learning rate with the lowest validation MSE per variant. Wall-clock per step is logged for every run (`seconds` column).
 
+Consequence: the sweep run on 2026-12-12 selected 3e-3 for all five variants. Validation MSE at K=512, seed 0, 2000 steps:
+
+| Variant | 3e-4 | 1e-3 | 3e-3 | 1e-2 |
+|---|---|---|---|---|
+| vq | 0.01112 | 0.00800 | 0.00667 | 0.08839 |
+| ema | 0.01207 | 0.00900 | 0.00825 | 0.09111 |
+| restart | 0.01306 | 0.00669 | 0.00628 | 0.08788 |
+| factorized | 0.01070 | 0.00784 | 0.00704 | 0.01153 |
+| fsq | 0.00736 | 0.00592 | 0.00574 | 0.08845 |
+
+At 1e-2 every variant except factorized collapsed to a single code; 3e-3 is therefore an interior optimum of the grid. `configs/study_cpu.yaml` sets it per variant.
+
 ## rFID weights
 
 `pytorch-fid==0.3.0` downloads `pt_inception-2015-12-05-6726825d.pth` from the pytorch-fid release page. I computed its SHA-256 locally on 2026-12-03: `6726825d0af5f729cebd5821db510b11b1cfad8faad88a03f1befd49fb9129b2`. `vqstudy.fid` checks the cached file against it before use. The scores are internal to this repository and not comparable to published rFID. No rFID is computed on Fashion-MNIST.
