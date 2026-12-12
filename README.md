@@ -47,7 +47,7 @@ The study is resumable: a run counts as finished when its `final.json` exists, a
 
 Other configs:
 
-- `configs/lr_sweep_cpu.yaml` runs each variant at three learning rates on one seed. `scripts/select_learning_rates.py` picks the rate with the lowest validation MSE per variant. Test metrics are not read.
+- `configs/lr_sweep_cpu.yaml` runs each variant at four learning rates (3e-4, 1e-3, 3e-3, 1e-2) on one seed. `scripts/select_learning_rates.py` picks the rate with the lowest validation MSE per variant. Test metrics are not read.
 - `configs/init_ablation_cpu.yaml` runs plain VQ with uniform, normal and k-means codebook initialisation.
 - `configs/study_cifar10.yaml` is the CIFAR-10 version with rFID. It needs a GPU and `uv sync --extra fid`; see the GPU note below.
 
