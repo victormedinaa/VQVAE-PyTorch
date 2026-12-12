@@ -74,7 +74,7 @@ Initial scales are uniform(-1/K, 1/K), a standard normal, and k-means centroids 
 
 Context: restart and EMA add hyperparameters and compute, so one shared learning rate may favour plain VQ.
 
-Choice: step count, batch size and optimiser are fixed. `configs/lr_sweep_cpu.yaml` runs each variant at three learning rates on the held-out validation split with one seed; the study config takes the learning rate with the lowest validation MSE per variant. Wall-clock per step is logged for every run (`seconds` column).
+Choice: step count, batch size and optimiser are fixed. `configs/lr_sweep_cpu.yaml` runs each variant at four learning rates (3e-4, 1e-3, 3e-3, 1e-2) on the held-out validation split with one seed; the study config takes the learning rate with the lowest validation MSE per variant. Wall-clock per step is logged for every run (`seconds` column).
 
 ## rFID weights
 
