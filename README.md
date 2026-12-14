@@ -34,7 +34,7 @@ Grid: 5 variants x K in {512, 1024, 8192} x seeds {0, 1, 2}, 45 runs of 6000 ste
 | factorized | 8192 | 0.06108 +- 0.024 | 7692 +- 2e+02 | 23.26 +- 0.16 | +0.0463 [+0.037, +0.0601], d_z +3.82 | +1.85 [+0.881, +2.44], d_z +2.19 |
 | fsq | 8192 | 0.9691 +- 0.014 | 253 +- 1.1e+02 | 24.59 +- 0.063 | +0.954 [+0.952, +0.956], d_z +386.43 | +3.17 [+2.11, +3.86], d_z +3.40 |
 
-The two right-hand columns compare each variant with plain VQ paired by seed: the mean of the three per-seed differences, a 95 % percentile bootstrap interval of that mean (10,000 resamples), and Cohen's d_z (mean difference over the std of the differences). There is no significance test. With n = 3 the bootstrap can only draw 10 distinct resamples, so the intervals are coarse, and d_z explodes when the three differences are nearly equal (FSQ usage at K=8192). Read the table as descriptive.
+The two right-hand columns compare each variant with plain VQ paired by seed: the mean of the three per-seed differences, the range [min, max] of those three differences in brackets, and Cohen's d_z (mean difference over the std of the differences). `summarize_study.py` computes the bracket as a percentile bootstrap with 10,000 resamples, but with n = 3 the resample that repeats the smallest difference three times has probability 1/27, above 2.5 %, and so does the one that repeats the largest, so the 2.5th and 97.5th percentiles are exactly the per-seed minimum and maximum. I checked all 24 brackets against the per-seed differences in `final.json`. The range of three draws is not a 95 % interval and I do not use it as one. There is no significance test. d_z explodes when the three differences are nearly equal (FSQ usage at K=8192). Read the table as descriptive.
 
 Still `pending`: the plain-VQ initialisation ablation (uniform, normal, k-means) and the CIFAR-10 runs with rFID, which need a GPU.
 
@@ -87,7 +87,7 @@ uv run python scripts/plot_usage_curves.py
 uv run python scripts/summarize_study.py
 ```
 
-The study is resumable: a run counts as finished when its `final.json` exists, and a rerun skips it. Outputs go to `results/study_cpu/<variant>_K<size>_s<seed>/`. `plot_usage_curves.py` draws mean lines with min-max bands over seeds into `docs/figures/usage_curves.png`. `summarize_study.py` writes the table with paired differences against plain VQ, bootstrap intervals and d_z effect sizes.
+The study is resumable: a run counts as finished when its `final.json` exists, and a rerun skips it. Outputs go to `results/study_cpu/<variant>_K<size>_s<seed>/`. `plot_usage_curves.py` draws mean lines with min-max bands over seeds into `docs/figures/usage_curves.png`. `summarize_study.py` writes the table with paired differences against plain VQ, their per-seed ranges and d_z effect sizes.
 
 Other configs:
 
@@ -131,8 +131,8 @@ lucidrains' [vector-quantize-pytorch](https://github.com/lucidrains/vector-quant
 
 ## What did not work
 
-- EMA codebook updates did not reduce collapse at this budget. Their usage differences from plain VQ are -0.0658, -0.0645 and +0.00651 at K=512, 1024 and 8192, and every interval contains zero.
-- Factorised l2-normalised codes used fewer codes than plain VQ at K=512 (-0.342, interval [-0.656, -0.156]). The gain at K=8192 is 4.6 percentage points of usage.
+- EMA codebook updates did not reduce collapse at this budget. Their usage differences from plain VQ are -0.0658, -0.0645 and +0.00651 at K=512, 1024 and 8192, and at every K the per-seed difference changes sign: one seed has lower usage than plain VQ and two have higher at K=512 and K=8192, and the reverse at K=1024.
+- Factorised l2-normalised codes used fewer codes than plain VQ at K=512 (-0.342, per-seed differences from -0.656 to -0.156, negative in all three seeds). The gain at K=8192 is 4.6 percentage points of usage.
 - Restart did not keep the 8192-code book alive in every seed: seed 2 ends with 2154 dead codes and the variant has the widest PSNR spread in the table (22.11 +- 1.2 dB).
 - A learning rate of 1e-2 collapsed vq, ema and fsq to one code in the sweep (see above).
 
