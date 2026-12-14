@@ -1,0 +1,41 @@
+data:
+  batch_size: 64
+  download: true
+  name: fashion_mnist
+  num_random_images: 64
+  num_workers: 0
+  root: data
+  val_size: 5000
+evaluation:
+  fid: false
+model:
+  embedding_dim: 32
+  hidden_channels: 64
+  image_size: 28
+  in_channels: 1
+  num_downsamples: 2
+  num_residual_layers: 1
+  quantizer:
+    code_dim: 8
+    commitment_cost: 0.25
+    ema_decay: 0.99
+    ema_epsilon: 1.0e-05
+    fsq_levels:
+    - 8
+    - 8
+    - 8
+    - 4
+    - 4
+    init: uniform
+    name: vq
+    num_embeddings: 8192
+    restart_decay: 0.99
+    restart_threshold: 0.01
+  residual_hidden_channels: 16
+output_dir: results/study_cpu/vq_K8192_s0
+train:
+  device: cpu
+  learning_rate: 0.003
+  log_every: 50
+  seed: 0
+  steps: 6000

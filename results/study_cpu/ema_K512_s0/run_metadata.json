@@ -1,0 +1,12 @@
+{
+  "git_sha": "9f01cdd85295e4bbf8d2362c595e220d1c543c1a",
+  "seed": 0,
+  "python": "3.12.3",
+  "packages": {
+    "vqstudy": "0.1.0",
+    "torch": "2.15.0+cpu",
+    "torchvision": "0.29.2+cpu",
+    "numpy": "2.5.5",
+    "pydantic": "2.14.4"
+  }
+}
