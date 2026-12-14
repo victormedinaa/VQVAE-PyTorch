@@ -12,7 +12,7 @@ Which mitigation keeps a VQ-VAE codebook in use at the same encoder, optimiser, 
 
 ## Result on Fashion-MNIST
 
-FSQ and dead-code restarts keep the codebook in use. Plain VQ, EMA and factorised codes end 6000 steps with between 43 % (plain VQ, K=512) and 98.5 % (plain VQ, K=8192) of their codes dead on the test set, and the larger the codebook the larger the dead fraction. FSQ uses every code at K=512 and K=1024 and 96.9 % at K=8192, and it has the best test PSNR at every size (23.33, 23.58 and 24.59 dB, against 22.8, 22.64 and 21.42 dB for plain VQ). Restart reaches about 100 % usage at K=512 and K=1024 but is unstable at K=8192: test usage there is 0.89 +- 0.14 over seeds, and seed 2 ends with 2154 dead codes. I report this as observed and did not run a follow-up.
+FSQ and dead-code restarts keep the codebook in use. Plain VQ, EMA and factorised codes end 6000 steps with between 43 % (plain VQ, K=512) and 98.5 % (plain VQ, K=8192) of their codes dead on the test set, and the larger the codebook the larger the dead fraction. FSQ uses every code at K=512 and K=1024 and 96.9 % at K=8192, and it has the best test PSNR at every size (23.33, 23.58 and 24.59 dB, against 22.8, 22.64 and 21.42 dB for plain VQ). Restart reaches about 100 % usage at K=512 and K=1024 but is unstable at K=8192: test usage there is 0.89 +- 0.14 over seeds, and seed 2 ends with 2154 dead codes. I report this as observed and did not run a follow-up. Plain VQ, EMA and restart all start from a codebook drawn from uniform(-1/K, 1/K), so the collapse result may partly depend on that small initialisation; the plain-VQ initialisation ablation below tests this and is still `pending`.
 
 Grid: 5 variants x K in {512, 1024, 8192} x seeds {0, 1, 2}, 45 runs of 6000 steps at batch 64 on CPU, learning rate 3e-3 for every variant. All values are on the 10,000-image test set, computed from counts and squared errors aggregated over the whole set. Mean +- sample std over 3 seeds. These are values at an equal budget of 6000 steps; usage of plain VQ, EMA and factorised codes is still rising there (see [Collapse over training](#collapse-over-training)). Source: [`results/study_cpu/study_table.md`](results/study_cpu/study_table.md), which also has SSIM, MSE and perplexity.
 
@@ -111,13 +111,13 @@ flowchart LR
 
 The encoder is two stride-2 convolutions, a 3x3 convolution and a residual stack. Depth, width and the number of downsampling stages are configurable; images of side 28, 32 and 64 are tested. Images stay in [0, 1] and the reconstruction loss is plain MSE. Only the quantiser changes between variants.
 
-| Variant | Codebook | What it does |
-|---|---|---|
-| `vq` | learned by gradient | Codebook and commitment losses with beta = 0.25 and a straight-through estimator (van den Oord et al., 2017). |
-| `ema` | moving averages | Appendix A.1 of the same paper, gamma = 0.99, with Laplace smoothing added as in common implementations. |
-| `restart` | learned by gradient | A code whose moving-average usage falls below 0.01 per step is replaced by a random encoder output of the current batch (idea from Jukebox, Dhariwal et al., 2020). |
-| `factorized` | 8-dimensional unit vectors | Project down, l2-normalise, match, project up (Yu et al., 2021). |
-| `fsq` | none | Round bounded channels to a few levels each; the implicit codebook is the product of the levels (Mentzer et al., 2023). Levels are [8, 8, 8], [8, 8, 4, 4] and [8, 8, 8, 4, 4] for 512, 1024 and 8192 codes. |
+| Variant | Codebook | Initialisation | What it does |
+|---|---|---|---|
+| `vq` | learned by gradient | uniform(-1/K, 1/K) | Codebook and commitment losses with beta = 0.25 and a straight-through estimator (van den Oord et al., 2017). |
+| `ema` | moving averages | uniform(-1/K, 1/K) | Appendix A.1 of the same paper, gamma = 0.99, with Laplace smoothing added as in common implementations. |
+| `restart` | learned by gradient | uniform(-1/K, 1/K) | A code whose moving-average usage falls below 0.01 per step is replaced by a random encoder output of the current batch (idea from Jukebox, Dhariwal et al., 2020). |
+| `factorized` | 8-dimensional unit vectors | standard normal, l2-normalised at lookup | Project down, l2-normalise, match, project up (Yu et al., 2021). |
+| `fsq` | none | no learned codebook | Round bounded channels to a few levels each; the implicit codebook is the product of the levels (Mentzer et al., 2023). Levels are [8, 8, 8], [8, 8, 4, 4] and [8, 8, 8, 4, 4] for 512, 1024 and 8192 codes. |
 
 Choices and their reasons are in `docs/decisions.md`.
 
