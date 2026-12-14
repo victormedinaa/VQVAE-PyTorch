@@ -97,6 +97,8 @@ Other configs:
 
 The 45 runs took 6.6 h of training time in total on a shared CPU (sum of `train_seconds` in the `final.json` files). Per-step timings vary with machine load and are not comparable across variants.
 
+Each `run_metadata.json` records the git SHA of the run but not whether the working tree was clean. Six runs (plain VQ at K=512 and K=1024, seeds 0 to 2) record 1961710 and the other 39 record 9f01cdd. The two commits differ only in `configs/init_ablation_cpu.yaml`; `src/`, `configs/study_cpu.yaml`, `pyproject.toml` and `uv.lock` are identical. Runs after this study will also record a clean-tree flag.
+
 ## Method
 
 ```mermaid
