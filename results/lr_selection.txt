@@ -1,0 +1,6 @@
+ema: 0.003
+factorized: 0.003
+fsq: 0.003
+restart: 0.003
+vq: 0.003
+
