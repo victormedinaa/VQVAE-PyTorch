@@ -14,7 +14,7 @@ Which mitigation keeps a VQ-VAE codebook in use at the same encoder, optimiser, 
 
 FSQ and dead-code restarts keep the codebook in use. Plain VQ, EMA and factorised codes end 6000 steps with between 43 % (plain VQ, K=512) and 98.5 % (plain VQ, K=8192) of their codes dead on the test set, and the larger the codebook the larger the dead fraction. FSQ uses every code at K=512 and K=1024 and 96.9 % at K=8192, and it has the best test PSNR at every size (23.33, 23.58 and 24.59 dB, against 22.8, 22.64 and 21.42 dB for plain VQ). Restart reaches about 100 % usage at K=512 and K=1024 but is unstable at K=8192.
 
-Grid: 5 variants x K in {512, 1024, 8192} x seeds {0, 1, 2}, 45 runs of 6000 steps at batch 64 on CPU, learning rate 3e-3 for every variant. All values are on the 10,000-image test set, computed from counts and squared errors aggregated over the whole set. Mean +- sample std over 3 seeds. Source: [`results/study_cpu/study_table.md`](results/study_cpu/study_table.md), which also has SSIM, MSE and perplexity.
+Grid: 5 variants x K in {512, 1024, 8192} x seeds {0, 1, 2}, 45 runs of 6000 steps at batch 64 on CPU, learning rate 3e-3 for every variant. All values are on the 10,000-image test set, computed from counts and squared errors aggregated over the whole set. Mean +- sample std over 3 seeds. These are values at an equal budget of 6000 steps; usage of plain VQ, EMA and factorised codes is still rising there (see [Collapse over training](#collapse-over-training)). Source: [`results/study_cpu/study_table.md`](results/study_cpu/study_table.md), which also has SSIM, MSE and perplexity.
 
 | Variant | K | Usage | Dead codes | PSNR (dB) | Usage vs vq | PSNR vs vq (dB) |
 |---|---|---|---|---|---|---|
@@ -50,7 +50,7 @@ Usage, perplexity and dead codes in training are counted over each window of 50 
 - **Factorised** codes stay below 26 % usage at K=512 and below 9 % at K=8192 through training, yet at K=8192 they still have the second-best PSNR (23.26 dB).
 - **FSQ** has no learned codebook to collapse. It passes 90 % usage at K=512 by step 500 and 99 % at K=1024 by step 3000; at K=8192 it climbs to about 90 % of the window by step 6000.
 
-Usage of plain VQ, EMA and factorised codes is still rising at step 6000 in most runs, so the 6000-step budget favours methods that fill the codebook early. The final numbers above are a snapshot under that budget, not converged values.
+The table is an equal-budget snapshot at 6000 steps, not a set of converged values, and the budget favours methods that fill the codebook early. Usage of the collapsed variants is still rising at step 6000. In `metrics.csv` the window usage grows from step 4000 to 5000 to 6000 in all 9 EMA runs, all 9 factorised runs and 7 of the 9 plain VQ runs. EMA at K=512 seed 1 goes 0.158, 0.231, 0.426; factorised at K=8192 seed 0 goes 0.038, 0.052, 0.084. The two plain VQ exceptions are K=8192 seed 0, flat at 0.029, and K=8192 seed 1, which collapsed at step 4200. I did not run a longer budget.
 
 ## Learning rate
 
