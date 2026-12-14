@@ -109,7 +109,7 @@ flowchart LR
     I --> H[health report]
 ```
 
-The encoder is two stride-2 convolutions, a 3x3 convolution and a residual stack. Depth, width and the number of downsampling stages are configurable; images of side 28, 32 and 64 are tested. Images stay in [0, 1] and the reconstruction loss is plain MSE. Only the quantiser changes between variants.
+The encoder is two stride-2 convolutions, a 3x3 convolution and a residual stack. Depth, width and the number of downsampling stages are configurable; images of side 28, 32 and 64 are tested. Images stay in [0, 1] and the reconstruction loss is plain MSE. The encoder, decoder and training loop are shared by all variants; the 1x1 projections around the quantiser are not. For plain VQ, EMA and restart they map the 64 encoder channels to 32 and back to the 32 the decoder takes. Factorised codes use the same 64-to-32 projection and add their own 32-to-8 and 8-to-32 projections inside the quantiser. FSQ projects the 64 channels to one channel per level, 3, 4 and 5 at K=512, 1024 and 8192, and back to 32.
 
 | Variant | Codebook | Initialisation | What it does |
 |---|---|---|---|
