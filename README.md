@@ -42,7 +42,7 @@ Still `pending`: the plain-VQ initialisation ablation (uniform, normal, k-means)
 
 ![Fraction of codes used and perplexity against training step, mean and min-max band over 3 seeds, for each variant and codebook size](docs/figures/usage_curves.png)
 
-Usage, perplexity and dead codes in training are counted over each window of 50 steps (3136 latent vectors per batch, so a single window cannot use more than 3136 of the 8192 codes). The per-step values are in each run's `metrics.csv` under `results/study_cpu/`.
+Usage, perplexity and dead codes in training are counted over each window of 50 steps. A single batch holds 3136 latent vectors, so batch usage cannot exceed 3136 of the 8192 codes; the 50-step window holds 156,800 and can use them all. The per-step values are in each run's `metrics.csv` under `results/study_cpu/`.
 
 - **Plain VQ** starts almost fully collapsed (4 to 6 % of 512 codes in use at step 500) and recovers slowly and unevenly: at step 6000 the three seeds use 87 %, 43 % and 40 % of the window at K=512. At K=8192 seed 1 collapsed mid-run. Its training MSE jumped to 0.120 at step 4200, usage fell from 0.042 to 0.005 within 50 steps, and it stayed below 0.0075 for the rest of training (8131 dead codes on the test set).
 - **EMA** grows steadily with no collapse events and a narrow band across seeds, but slowly: 3 to 4 % of the 512 codes at step 1000 and 43 to 56 % at step 6000. It ends close to plain VQ in usage at every size.
