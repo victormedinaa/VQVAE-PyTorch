@@ -10,17 +10,61 @@ An equal-budget comparison of five codebook-collapse mitigations for VQ-VAEs, wi
 
 Which mitigation keeps a VQ-VAE codebook in use at the same encoder, optimiser, step budget and seed set: plain VQ, EMA updates, dead-code restarts, factorised l2-normalised codes, or FSQ? I want the answer as code usage and perplexity over training steps, not only as a final number.
 
-The study grid is 5 variants x codebook sizes {512, 1024, 8192} x 3 seeds on Fashion-MNIST, run on CPU. The implementation, tests and configs are done. The full grid has not been run yet, so every result below is `pending`.
+## Result on Fashion-MNIST
 
-| Result | Value |
-|---|---|
-| Fraction of codes used over training, 5 variants x 3 sizes, Fashion-MNIST | pending |
-| Test PSNR, SSIM, MSE, perplexity, usage, dead codes, mean and std over 3 seeds | pending |
-| Paired effect against plain VQ with bootstrap 95 % interval | pending |
-| Plain VQ initialisation ablation (uniform, normal, k-means) | pending |
-| CIFAR-10 rFID, PSNR, usage (needs a GPU) | pending |
+FSQ and dead-code restarts keep the codebook in use. Plain VQ, EMA and factorised codes end 6000 steps with between 43 % (plain VQ, K=512) and 98.5 % (plain VQ, K=8192) of their codes dead on the test set, and the larger the codebook the larger the dead fraction. FSQ uses every code at K=512 and K=1024 and 96.9 % at K=8192, and it has the best test PSNR at every size (23.33, 23.58 and 24.59 dB, against 22.8, 22.64 and 21.42 dB for plain VQ). Restart reaches about 100 % usage at K=512 and K=1024 but is unstable at K=8192.
 
-With n = 3 seeds the comparison will be descriptive. I will report ranges and effect sizes and no p-values.
+Grid: 5 variants x K in {512, 1024, 8192} x seeds {0, 1, 2}, 45 runs of 6000 steps at batch 64 on CPU, learning rate 3e-3 for every variant. All values are on the 10,000-image test set, computed from counts and squared errors aggregated over the whole set. Mean +- sample std over 3 seeds. Source: [`results/study_cpu/study_table.md`](results/study_cpu/study_table.md), which also has SSIM, MSE and perplexity.
+
+| Variant | K | Usage | Dead codes | PSNR (dB) | Usage vs vq | PSNR vs vq (dB) |
+|---|---|---|---|---|---|---|
+| vq | 512 | 0.5697 +- 0.26 | 220.3 +- 1.3e+02 | 22.8 +- 0.36 | reference | reference |
+| ema | 512 | 0.5039 +- 0.068 | 254 +- 35 | 22.96 +- 0.13 | -0.0658 [-0.346, +0.146], d_z -0.26 | +0.162 [-0.127, +0.42], d_z +0.59 |
+| restart | 512 | 0.9993 +- 0.0011 | 0.3333 +- 0.58 | 23.01 +- 0.29 | +0.43 [+0.127, +0.588], d_z +1.64 | +0.217 [-0.192, +0.677], d_z +0.50 |
+| factorized | 512 | 0.2272 +- 0.025 | 395.7 +- 13 | 22.56 +- 0.075 | -0.342 [-0.656, -0.156], d_z -1.25 | -0.239 [-0.67, +0.0852], d_z -0.61 |
+| fsq | 512 | 1 +- 0 | 0 +- 0 | 23.33 +- 0.09 | +0.43 [+0.129, +0.588], d_z +1.65 | +0.53 [+0.2, +0.717], d_z +1.85 |
+| vq | 1024 | 0.1914 +- 0.11 | 828 +- 1.2e+02 | 22.64 +- 0.44 | reference | reference |
+| ema | 1024 | 0.127 +- 0.038 | 894 +- 39 | 22.47 +- 0.21 | -0.0645 [-0.194, +0.0195], d_z -0.56 | -0.171 [-0.546, +0.0893], d_z -0.51 |
+| restart | 1024 | 0.9997 +- 0.00056 | 0.3333 +- 0.58 | 23.51 +- 0.11 | +0.808 [+0.695, +0.92], d_z +7.20 | +0.864 [+0.239, +1.3], d_z +1.56 |
+| factorized | 1024 | 0.182 +- 0.079 | 837.7 +- 81 | 22.77 +- 0.56 | -0.00944 [-0.112, +0.175], d_z -0.06 | +0.122 [-0.387, +0.821], d_z +0.20 |
+| fsq | 1024 | 1 +- 0 | 0 +- 0 | 23.58 +- 0.12 | +0.809 [+0.695, +0.92], d_z +7.20 | +0.94 [+0.568, +1.18], d_z +2.88 |
+| vq | 8192 | 0.01473 +- 0.012 | 8071 +- 1e+02 | 21.42 +- 1 | reference | reference |
+| ema | 8192 | 0.02124 +- 0.0057 | 8018 +- 47 | 22.65 +- 0.4 | +0.00651 [-0.0142, +0.0177], d_z +0.36 | +1.23 [-0.338, +2.32], d_z +0.88 |
+| restart | 8192 | 0.89 +- 0.14 | 901.3 +- 1.1e+03 | 22.11 +- 1.2 | +0.875 [+0.729, +0.988], d_z +6.60 | +0.691 [+0.00618, +1.82], d_z +0.70 |
+| factorized | 8192 | 0.06108 +- 0.024 | 7692 +- 2e+02 | 23.26 +- 0.16 | +0.0463 [+0.037, +0.0601], d_z +3.82 | +1.85 [+0.881, +2.44], d_z +2.19 |
+| fsq | 8192 | 0.9691 +- 0.014 | 253 +- 1.1e+02 | 24.59 +- 0.063 | +0.954 [+0.952, +0.956], d_z +386.43 | +3.17 [+2.11, +3.86], d_z +3.40 |
+
+The two right-hand columns compare each variant with plain VQ paired by seed: the mean of the three per-seed differences, a 95 % percentile bootstrap interval of that mean (10,000 resamples), and Cohen's d_z (mean difference over the std of the differences). There is no significance test. With n = 3 the bootstrap can only draw 10 distinct resamples, so the intervals are coarse, and d_z explodes when the three differences are nearly equal (FSQ usage at K=8192). Read the table as descriptive.
+
+Still `pending`: the plain-VQ initialisation ablation (uniform, normal, k-means) and the CIFAR-10 runs with rFID, which need a GPU.
+
+## Collapse over training
+
+![Fraction of codes used and perplexity against training step, mean and min-max band over 3 seeds, for each variant and codebook size](docs/figures/usage_curves.png)
+
+Usage, perplexity and dead codes in training are counted over each window of 50 steps (3136 latent vectors per batch, so a single window cannot use more than 3136 of the 8192 codes). The per-step values are in each run's `metrics.csv` under `results/study_cpu/`.
+
+- **Plain VQ** starts almost fully collapsed (4 to 6 % of 512 codes in use at step 500) and recovers slowly and unevenly: at step 6000 the three seeds use 87 %, 43 % and 40 % of the window at K=512. At K=8192 seed 1 collapsed mid-run. Its training MSE jumped to 0.120 at step 4200, usage fell from 0.042 to 0.005 within 50 steps, and it stayed below 0.0075 for the rest of training (8131 dead codes on the test set).
+- **EMA** grows steadily with no collapse events and a narrow band across seeds, but slowly: 3 to 4 % of the 512 codes at step 1000 and 43 to 56 % at step 6000. It ends close to plain VQ in usage at every size.
+- **Restart** jumps from at most 5 % to 99 % usage between steps 450 and 500 at K=512 and K=1024, the first point at which the rule can fire. At K=512 and K=1024 it then stays near 100 % apart from short dips (K=1024 seed 1 drops to 60 % at step 4500 and recovers). At K=8192 seed 2 settles at 56 to 81 % of the window after step 1000 and ends with 2154 dead test codes and 20.69 dB PSNR.
+- **Factorised** codes stay below 26 % usage at K=512 and below 9 % at K=8192 through training, yet at K=8192 they still have the second-best PSNR (23.26 dB).
+- **FSQ** has no learned codebook to collapse. It passes 90 % usage at K=512 by step 500 and 99 % at K=1024 by step 3000; at K=8192 it climbs to about 90 % of the window by step 6000.
+
+Usage of plain VQ, EMA and factorised codes is still rising at step 6000 in most runs, so the 6000-step budget favours methods that fill the codebook early. The final numbers above are a snapshot under that budget, not converged values.
+
+## Learning rate
+
+Every variant uses the same 3e-3, picked per variant as the lowest validation MSE in a one-seed sweep at K=512 over 3e-4, 1e-3, 3e-3 and 1e-2 (2000 steps). From [`docs/decisions.md`](docs/decisions.md), with the runs in `results/lr_sweep_cpu/` and the selection in `results/lr_selection.txt`:
+
+| Variant | 3e-4 | 1e-3 | 3e-3 | 1e-2 |
+|---|---|---|---|---|
+| vq | 0.01112 | 0.00800 | 0.00667 | 0.08839 |
+| ema | 0.01207 | 0.00900 | 0.00825 | 0.09111 |
+| restart | 0.01306 | 0.00669 | 0.00628 | 0.08788 |
+| factorized | 0.01070 | 0.00784 | 0.00704 | 0.01153 |
+| fsq | 0.00736 | 0.00592 | 0.00574 | 0.08845 |
+
+At 1e-2, vq, ema and fsq used a single code on validation (perplexity 1.0, 1 of 512 codes), restart used 5 codes (perplexity 3.2), and factorized used 13 codes (perplexity 12.5). 3e-3 is therefore an interior optimum of the grid for every variant.
 
 ## Quickstart
 
@@ -51,7 +95,7 @@ Other configs:
 - `configs/init_ablation_cpu.yaml` runs plain VQ with uniform, normal and k-means codebook initialisation.
 - `configs/study_cifar10.yaml` is the CIFAR-10 version with rFID. It needs a GPU and `uv sync --extra fid`; see the GPU note below.
 
-CPU timing was measured on 300-step runs and is recorded with the other pending runs in my notes, not here, because the full study has not run.
+The 45 runs took 6.6 h of training time in total on a shared CPU (sum of `train_seconds` in the `final.json` files). Per-step timings vary with machine load and are not comparable across variants.
 
 ## Method
 
@@ -83,9 +127,16 @@ Evaluation sums squared errors and code counts over the whole validation or test
 
 lucidrains' [vector-quantize-pytorch](https://github.com/lucidrains/vector-quantize-pytorch) and minyoungg's [vqtorch](https://github.com/minyoungg/vqtorch) provide several of these mitigations as library components. Huh et al. ([arXiv:2305.08842](https://arxiv.org/abs/2305.08842)) and Reyhanian and Wiskott ([arXiv:2601.22244](https://arxiv.org/abs/2601.22244)) argue for single methods or ask a different question. I compare five under one protocol and keep the full usage curve. I did not find a public source that benchmarks them together with per-step usage curves; that is a negative search result from 2026-12-03 and not exhaustive. I do not offer a new quantiser and this is not a library.
 
+## What did not work
+
+- EMA codebook updates did not reduce collapse at this budget. Their usage differences from plain VQ are -0.0658, -0.0645 and +0.00651 at K=512, 1024 and 8192, and every interval contains zero.
+- Factorised l2-normalised codes used fewer codes than plain VQ at K=512 (-0.342, interval [-0.656, -0.156]). The gain at K=8192 is 4.6 percentage points of usage.
+- Restart did not keep the 8192-code book alive in every seed: seed 2 ends with 2154 dead codes and the variant has the widest PSNR spread in the table (22.11 +- 1.2 dB).
+- A learning rate of 1e-2 collapsed vq, ema and fsq to one code in the sweep (see above).
+
 ## Limitations
 
-- No results yet. The README tables stay `pending` until the committed scripts have run on real outputs.
+- Fashion-MNIST only, 28x28 grayscale, 3 seeds, one step budget. The CIFAR-10 runs and the initialisation ablation are `pending`.
 - Single-level latent, no generative prior and no sampling. An autoregressive prior over the indices is future work and a different project.
 - The study uses 3e-3 for every variant, the rate with the lowest validation MSE in a one-seed sweep at K=512 (`uv run vqstudy study --config configs/lr_sweep_cpu.yaml`, then `uv run python scripts/select_learning_rates.py`). One seed and one codebook size: the choice may not be best at K=8192.
 - Restart and EMA add hyperparameters and compute that the equal step budget hides. Wall-clock per step is logged in every run.
