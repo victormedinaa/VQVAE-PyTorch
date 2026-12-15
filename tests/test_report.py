@@ -1,9 +1,12 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 
-from vqstudy.analysis import RunRecord
-from vqstudy.report import GRID_CURVES, usage_grid_figure, variant_order
+from vqstudy.analysis import RunRecord, load_runs
+from vqstudy.report import GRID_CURVES, study_table, usage_grid_figure, variant_order
 
+ROOT = Path(__file__).parent.parent
 STEPS = np.array([50.0, 100.0])
 
 
@@ -40,3 +43,23 @@ def test_panels_in_a_row_share_the_y_axis(records: list[RunRecord]) -> None:
     for left, right in zip(axes[::2], axes[1::2], strict=True):
         assert left.get_ylim() == right.get_ylim()
         assert left.get_ylim()[1] >= 20.0
+
+
+def test_study_table_compares_against_the_named_reference() -> None:
+    test = {"psnr": 20.0, "ssim": 0.5, "mse": 0.01, "perplexity": 4.0, "dead_codes": 2.0}
+    records = [
+        RunRecord(variant, 8, seed, {}, test | {"usage": usage + seed})
+        for variant, usage in (("b", 0.5), ("ref", 0.25))
+        for seed in (0, 1, 2)
+    ]
+    table = study_table(records, "ref").splitlines()
+    assert "| usage vs ref | psnr vs ref |" in table[0]
+    assert table[2].startswith("| b | 8 | 3 |")
+    assert "+0.25 [+0.25, +0.25]" in table[2]
+    assert table[3].endswith("| reference | reference |")
+
+
+def test_committed_study_table_regenerates_from_the_committed_runs() -> None:
+    study = ROOT / "results" / "study_cpu"
+    expected = (study / "study_table.md").read_text()
+    assert study_table(load_runs(study)) + "\n" == expected
