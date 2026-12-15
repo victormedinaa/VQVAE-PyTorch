@@ -41,6 +41,14 @@ results/init_ablation_cpu/*/*
 !results/init_ablation_cpu/*/run_metadata.json
 !results/init_ablation_cpu/*/resolved_config.yaml
 !results/init_ablation_cpu/*/metrics.csv
+!results/thread_check_cpu/
+results/thread_check_cpu/*
+!results/thread_check_cpu/*/
+results/thread_check_cpu/*/*
+!results/thread_check_cpu/*/final.json
+!results/thread_check_cpu/*/run_metadata.json
+!results/thread_check_cpu/*/resolved_config.yaml
+!results/thread_check_cpu/*/metrics.csv
 runs/
 *.pth
 *.pt
