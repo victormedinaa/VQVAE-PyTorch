@@ -32,6 +32,15 @@ results/lr_sweep_cpu/*/*
 !results/lr_sweep_cpu/*/run_metadata.json
 !results/lr_sweep_cpu/*/resolved_config.yaml
 !results/lr_sweep_cpu/*/metrics.csv
+!results/init_ablation_cpu/
+results/init_ablation_cpu/*
+!results/init_ablation_cpu/*/
+!results/init_ablation_cpu/init_table.md
+results/init_ablation_cpu/*/*
+!results/init_ablation_cpu/*/final.json
+!results/init_ablation_cpu/*/run_metadata.json
+!results/init_ablation_cpu/*/resolved_config.yaml
+!results/init_ablation_cpu/*/metrics.csv
 runs/
 *.pth
 *.pt
