@@ -161,3 +161,17 @@ def test_init_other_than_uniform_is_rejected_outside_plain_vq() -> None:
 def test_quantizer_protocol_is_satisfied() -> None:
     quantizer: Quantizer = make_vq()
     assert quantizer.forward(torch.randn(1, DIM, 2, 2)).indices.shape == (1, 2, 2)
+
+
+@pytest.mark.parametrize("name", sorted(QUANTIZERS))
+def test_returned_codebook_is_a_snapshot_of_the_forward_pass(name: str) -> None:
+    quantizer = build(name)
+    out = quantizer(torch.randn(2, quantizer_channels(config_for(name), DIM), 3, 3))
+    if out.codebook is None:
+        return
+    snapshot = out.codebook.clone()
+    with torch.no_grad():
+        for tensor in [*quantizer.parameters(), *quantizer.buffers()]:
+            if tensor.is_floating_point():
+                tensor.add_(1.0)
+    torch.testing.assert_close(out.codebook, snapshot)
