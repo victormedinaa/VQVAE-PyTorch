@@ -72,5 +72,5 @@ class VectorQuantizer(nn.Module):
             perplexity=perplexity,
             usage=usage,
             latents=vectors.detach(),
-            codebook=self.embedding.weight.detach(),
+            codebook=self.embedding.weight.detach().clone(),
         )
