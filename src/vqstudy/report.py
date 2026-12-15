@@ -113,9 +113,13 @@ def plot_usage_grid(
     usage_grid_figure(records, reference).savefig(out, dpi=FIGURE_DPI)
 
 
-def study_table(records: list[RunRecord]) -> str:
-    """Markdown table of mean +- std of test metrics and paired effects against plain VQ."""
-    columns = [*TABLE_METRICS, "usage vs vq", "psnr vs vq"]
+def study_table(records: list[RunRecord], reference: str = REFERENCE_VARIANT) -> str:
+    """Markdown table of mean +- std of test metrics and paired effects against ``reference``.
+
+    Variants appear in first-seen order. The paired cells are described in
+    :func:`vqstudy.analysis.paired_comparison`.
+    """
+    columns = [*TABLE_METRICS, f"usage vs {reference}", f"psnr vs {reference}"]
     lines = ["| variant | K | n | " + " | ".join(columns) + " |", "|" + "---|" * (len(columns) + 3)]
     variants = list(dict.fromkeys(r.variant for r in records))
     for variant in variants:
@@ -124,7 +128,8 @@ def study_table(records: list[RunRecord]) -> str:
             if not runs:
                 continue
             cells = [_mean_std_cell(runs, m) for m in TABLE_METRICS]
-            cells += [_effect_cell(records, variant, size, m) for m in ("usage", "psnr")]
+            pair = (variant, reference)
+            cells += [_effect_cell(records, pair, size, m) for m in ("usage", "psnr")]
             lines.append(f"| {variant} | {size} | {len(runs)} | " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
@@ -135,12 +140,13 @@ def _mean_std_cell(runs: list[RunRecord], metric: str) -> str:
     return f"{values.mean():.4g} +- {spread:.2g}"
 
 
-def _effect_cell(records: list[RunRecord], variant: str, size: int, metric: str) -> str:
-    if variant == REFERENCE_VARIANT:
+def _effect_cell(records: list[RunRecord], pair: tuple[str, str], size: int, metric: str) -> str:
+    variant, reference = pair
+    if variant == reference:
         return "reference"
-    runs, reference = select(records, variant, size), select(records, REFERENCE_VARIANT, size)
-    if [r.seed for r in runs] != [r.seed for r in reference] or not runs:
+    runs, baseline = select(records, variant, size), select(records, reference, size)
+    if [r.seed for r in runs] != [r.seed for r in baseline] or not runs:
         return "n/a"
-    comparison = paired_comparison(metric_values(runs, metric), metric_values(reference, metric))
+    comparison = paired_comparison(metric_values(runs, metric), metric_values(baseline, metric))
     low, high = comparison.interval
     return f"{comparison.effect:+.3g} [{low:+.3g}, {high:+.3g}], d_z {comparison.standardized:+.2f}"
