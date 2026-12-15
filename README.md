@@ -40,7 +40,7 @@ Still `pending`: the plain-VQ initialisation ablation (uniform, normal, k-means)
 
 ## Collapse over training
 
-![Fraction of codes used and perplexity against training step, mean and min-max band over 3 seeds, for each variant and codebook size](docs/figures/usage_curves.png)
+![Fraction of codes used, perplexity and dead codes against training step, mean and min-max band over 3 seeds, for each variant and codebook size; panels in a row share the y-axis](docs/figures/usage_curves.png)
 
 Usage, perplexity and dead codes in training are counted over each window of 50 steps. A single batch holds 3136 latent vectors, so batch usage cannot exceed 3136 of the 8192 codes; the 50-step window holds 156,800 and can use them all. The per-step values are in each run's `metrics.csv` under `results/study_cpu/`.
 
