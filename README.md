@@ -12,7 +12,7 @@ Which mitigation keeps a VQ-VAE codebook in use at the same encoder, optimiser, 
 
 ## Result on Fashion-MNIST
 
-FSQ and dead-code restarts keep the codebook in use. Plain VQ, EMA and factorised codes end 6000 steps with between 43 % (plain VQ, K=512) and 98.5 % (plain VQ, K=8192) of their codes dead on the test set, and the larger the codebook the larger the dead fraction. FSQ uses every code at K=512 and K=1024 and 96.9 % at K=8192, and it has the best test PSNR at every size (23.33, 23.58 and 24.59 dB, against 22.8, 22.64 and 21.42 dB for plain VQ). Restart reaches about 100 % usage at K=512 and K=1024 but is unstable at K=8192: test usage there is 0.89 +- 0.14 over seeds, and seed 2 ends with 2154 dead codes. I report this as observed and did not run a follow-up. Plain VQ, EMA and restart all start from a codebook drawn from uniform(-1/K, 1/K), so the collapse of plain VQ and EMA may partly depend on that small initialisation; the plain-VQ initialisation ablation below tests this and is still `pending`.
+FSQ and dead-code restarts keep the codebook in use. Plain VQ, EMA and factorised codes end 6000 steps with between 43 % (plain VQ, K=512) and 98.5 % (plain VQ, K=8192) of their codes dead on the test set, and the larger the codebook the larger the dead fraction. FSQ uses every code at K=512 and K=1024 and 96.9 % at K=8192, and it has the best test PSNR at every size (23.33, 23.58 and 24.59 dB, against 22.8, 22.64 and 21.42 dB for plain VQ). Restart reaches about 100 % usage at K=512 and K=1024 but is unstable at K=8192: test usage there is 0.89 +- 0.14 over seeds, and seed 2 ends with 2154 dead codes. I report this as observed and did not run a follow-up. Plain VQ, EMA and restart all start from a codebook drawn from uniform(-1/K, 1/K). For plain VQ, the [initialisation ablation](#codebook-initialisation) shows that this small scale does not explain the collapse: a standard-normal codebook collapses further, and a k-means codebook raises final usage but still collapses within the first 100 steps. EMA was not part of the ablation.
 
 Grid: 5 variants x K in {512, 1024, 8192} x seeds {0, 1, 2}, 45 runs of 6000 steps at batch 64 on CPU, learning rate 3e-3 for every variant. All values are on the 10,000-image test set, computed from counts and squared errors aggregated over the whole set. Mean +- sample std over 3 seeds. These are values at an equal budget of 6000 steps; usage of plain VQ, EMA and factorised codes is still rising there (see [Collapse over training](#collapse-over-training)). Source: [`results/study_cpu/study_table.md`](results/study_cpu/study_table.md), which also has SSIM, MSE and perplexity.
 
@@ -36,7 +36,7 @@ Grid: 5 variants x K in {512, 1024, 8192} x seeds {0, 1, 2}, 45 runs of 6000 ste
 
 The two right-hand columns compare each variant with plain VQ paired by seed: the mean of the three per-seed differences, the range [min, max] of those three differences in brackets, and Cohen's d_z (mean difference over the std of the differences). `summarize_study.py` computes the bracket as a percentile bootstrap with 10,000 resamples, but with n = 3 the resample that repeats the smallest difference three times has probability 1/27, above 2.5 %, and so does the one that repeats the largest, so the 2.5th and 97.5th percentiles are exactly the per-seed minimum and maximum. I checked all 24 brackets against the per-seed differences in `final.json`. The range of three draws is not a 95 % interval and I do not use it as one. There is no significance test. d_z explodes when the three differences are nearly equal (FSQ usage at K=8192). Read the table as descriptive.
 
-Still `pending`: the plain-VQ initialisation ablation (uniform, normal, k-means) and the CIFAR-10 runs with rFID, which need a GPU.
+Still `pending`: the CIFAR-10 runs with rFID, which need a GPU.
 
 ## Collapse over training
 
@@ -51,6 +51,28 @@ Usage, perplexity and dead codes in training are counted over each window of 50 
 - **FSQ** has no learned codebook to collapse. It passes 90 % usage at K=512 by step 500 and 99 % at K=1024 by step 3000; at K=8192 it climbs to about 90 % of the window by step 6000.
 
 The table is an equal-budget snapshot at 6000 steps, not a set of converged values, and the budget favours methods that fill the codebook early. Usage of the collapsed variants is still rising at step 6000. In `metrics.csv` the window usage grows from step 4000 to 5000 to 6000 in all 9 EMA runs, all 9 factorised runs and 7 of the 9 plain VQ runs. EMA at K=512 seed 1 goes 0.158, 0.231, 0.426; factorised at K=8192 seed 0 goes 0.038, 0.052, 0.084. The two plain VQ exceptions are K=8192 seed 0, flat at 0.029, and K=8192 seed 1, which collapsed at step 4200. I did not run a longer budget.
+
+## Codebook initialisation
+
+Plain VQ starts from uniform(-1/K, 1/K), so every code sits within 1/K of the origin while the encoder outputs do not. If that small scale caused the collapse, a codebook on the scale of the data should use more codes. I ran plain VQ with three initialisations under the study protocol (K in {512, 1024, 8192}, seeds 0, 1, 2, 6000 steps, learning rate 3e-3): `vq_uniform` (the study default), `vq_normal` (standard normal, so codes have norm about sqrt(32)) and `vq_kmeans` (10 Lloyd iterations on the 3136 encoder vectors of the first training batch, applied once at step 1). Test-set values, mean +- sample std over 3 seeds; brackets are the [min, max] of the three per-seed differences from `vq_uniform`, as in the study table. Source: [`results/init_ablation_cpu/init_table.md`](results/init_ablation_cpu/init_table.md).
+
+| Init | K | Usage | Dead codes | PSNR (dB) | Usage vs uniform | PSNR vs uniform (dB) |
+|---|---|---|---|---|---|---|
+| uniform | 512 | 0.349 +- 0.2 | 333.3 +- 1e+02 | 21.58 +- 2.1 | reference | reference |
+| normal | 512 | 0.01237 +- 0.003 | 505.7 +- 1.5 | 19.4 +- 0.4 | -0.337 [-0.566, -0.221] | -2.18 [-3.97, +0.674] |
+| k-means | 512 | 0.8118 +- 0.24 | 96.33 +- 1.2e+02 | 22.91 +- 0.56 | +0.463 [+0.299, +0.672] | +1.33 [+0.204, +3.1] |
+| uniform | 1024 | 0.2533 +- 0.2 | 764.7 +- 2.1e+02 | 22.72 +- 0.42 | reference | reference |
+| normal | 1024 | 0.007812 +- 0.0026 | 1016 +- 2.6 | 19.77 +- 0.47 | -0.245 [-0.47, -0.0801] | -2.95 [-3.37, -2.14] |
+| k-means | 1024 | 0.5947 +- 0.13 | 415 +- 1.4e+02 | 23.48 +- 0.084 | +0.341 [+0.27, +0.447] | +0.755 [+0.209, +1.21] |
+| uniform | 8192 | 0.03414 +- 0.026 | 7912 +- 2.1e+02 | 22.3 +- 1.5 | reference | reference |
+| normal | 8192 | 0.001953 +- 0.00037 | 8176 +- 3 | 20.58 +- 0.14 | -0.0322 [-0.0594, -0.00671] | -1.72 [-3.19, -0.00632] |
+| k-means | 8192 | 0.08044 +- 0.046 | 7533 +- 3.7e+02 | 23.35 +- 0.52 | +0.0463 [+0.00732, +0.0691] | +1.05 [+0.301, +2.54] |
+
+The answer is no for scale. A larger, standard-normal codebook uses fewer codes than the small uniform one at every K and in all nine seed pairs: it ends with 1.2 %, 0.8 % and 0.2 % of the codes in use, and its mean PSNR is 1.72 to 2.95 dB lower (the per-seed PSNR differences are all negative except one at K=512). Placing the codes on the data helps but does not prevent collapse. K-means raises final usage and PSNR at every K and in all nine seed pairs. Yet the k-means runs collapse right after initialisation: window usage is 0.95 to 1.0 at step 50 (0.38 at K=8192, where one batch holds fewer vectors than codes) and falls to between 0.1 % and 4.8 % at step 100 in all nine runs (`metrics.csv`). From there they recover faster than the uniform runs, and at K=8192 they still end with 92 % of the codes dead. The collapse of plain VQ is therefore not an artefact of the uniform(-1/K, 1/K) scale: it sets in within the first 100 steps whatever the start, and I have not isolated why. EMA was not ablated, so for EMA the question stays open.
+
+![Usage, perplexity and dead codes against training step for plain VQ with uniform, k-means and normal initialisation, mean and min-max band over 3 seeds; panels in a row share the y-axis](docs/figures/init_usage_curves.png)
+
+The `vq_uniform` arm repeats the study's plain VQ configuration with the same seeds, and the reruns do not match. Test usage per seed at K=512 is 0.871, 0.426, 0.412 in `results/study_cpu/vq_K512_s*/final.json` and 0.576, 0.234, 0.236 in `results/init_ablation_cpu/vq_uniform_K512_s*/final.json`; at K=8192 seed 1 it is 0.0074 against 0.061. Training is seeded but these runs are not bitwise reproducible, and I did not find the source of the difference; two smoke runs on one machine do match in every logged column except timing. Run-to-run variation of this size is one more reason to read three seeds as descriptive. The comparisons above are paired within the ablation, so all arms share the same conditions.
 
 ## Learning rate
 
@@ -75,7 +97,7 @@ uv run vqstudy train --config configs/fmnist_demo.yaml --variant ema --codebook-
 uv run vqstudy report --run results/demo
 ```
 
-`smoke` trains all five quantisers for 20 steps on random 28x28 tensors on CPU and prints one line per variant. The demo trains on the 512-image Fashion-MNIST subset in `data/sample/` with no download and takes under a minute. It writes `metrics.csv`, `resolved_config.yaml`, `run_metadata.json` (git SHA, seed, package versions), `final.json` and `reconstructions.png` to `results/demo/`. `report` writes a health table, a usage plot and a reconstruction grid to `docs/figures/`.
+`smoke` trains all five quantisers for 20 steps on random 28x28 tensors on CPU and prints one line per variant. The demo trains on the 512-image Fashion-MNIST subset in `data/sample/` with no download and takes under a minute. It writes `metrics.csv`, `resolved_config.yaml`, `run_metadata.json` (git SHA, whether tracked files were clean and untracked files present, seed, package versions), `final.json` and `reconstructions.png` to `results/demo/`. `report` writes a health table, a usage plot and a reconstruction grid to `docs/figures/`.
 
 The full dataset comes from `uv run vqstudy download`, which verifies the four published MD5 sums and tells you which URL to fetch by hand if the network is off.
 
@@ -87,17 +109,29 @@ uv run python scripts/plot_usage_curves.py
 uv run python scripts/summarize_study.py
 ```
 
+The initialisation ablation uses the same scripts with a different reference variant:
+
+```bash
+uv run vqstudy study --config configs/init_ablation_cpu.yaml
+uv run python scripts/summarize_study.py --study-dir results/init_ablation_cpu --out results/init_ablation_cpu/init_table.md --reference vq_uniform
+uv run python scripts/plot_usage_curves.py --study-dir results/init_ablation_cpu --out docs/figures/init_usage_curves.png --reference vq_uniform
+```
+
 The study is resumable: a run counts as finished when its `final.json` exists, and a rerun skips it. Outputs go to `results/study_cpu/<variant>_K<size>_s<seed>/`. `plot_usage_curves.py` draws mean lines with min-max bands over seeds into `docs/figures/usage_curves.png`. `summarize_study.py` writes the table with paired differences against plain VQ, their per-seed ranges and d_z effect sizes.
 
 Other configs:
 
 - `configs/lr_sweep_cpu.yaml` runs each variant at four learning rates (3e-4, 1e-3, 3e-3, 1e-2) on one seed. `scripts/select_learning_rates.py` picks the rate with the lowest validation MSE per variant. Test metrics are not read.
-- `configs/init_ablation_cpu.yaml` runs plain VQ with uniform, normal and k-means codebook initialisation.
+- `configs/init_ablation_cpu.yaml` runs plain VQ with uniform, normal and k-means codebook initialisation (27 runs).
 - `configs/study_cifar10.yaml` is the CIFAR-10 version with rFID. It needs a GPU and `uv sync --extra fid`; see the GPU note below.
 
 The 45 runs took 6.6 h of training time in total on a shared CPU (sum of `train_seconds` in the `final.json` files). Per-step timings vary with machine load and are not comparable across variants.
 
-Each `run_metadata.json` records the git SHA of the run but not whether the working tree was clean. Six runs (plain VQ at K=512 and K=1024, seeds 0 to 2) record 1961710 and the other 39 record 9f01cdd. The two commits differ only in `configs/init_ablation_cpu.yaml`; `src/`, `configs/study_cpu.yaml`, `pyproject.toml` and `uv.lock` are identical. Runs after this study will also record a clean-tree flag.
+The `run_metadata.json` of each of the 45 study runs records the git SHA of the run but not whether the working tree was clean. Six runs (plain VQ at K=512 and K=1024, seeds 0 to 2) record 1961710 and the other 39 record 9f01cdd. The two commits differ only in `configs/init_ablation_cpu.yaml`; `src/`, `configs/study_cpu.yaml`, `pyproject.toml` and `uv.lock` are identical.
+
+The 27 ablation runs record six SHAs from the branch before it was rebased onto `master` (one run each at 194c8f5, 9f01cdd, ce32e54 and eb4077f, three at 2433704, twenty at ed86cdb). Each of those commits has the same tree as a commit on `master`, and `git diff <sha> 1f70009 -- src configs/init_ablation_cpu.yaml pyproject.toml uv.lock` is empty for all six, where 1f70009 is the `master` commit this write-up starts from. Later commits change `src/` in two ways, described next; neither changes training. These runs also predate the clean-tree fields: new runs record `tracked_files_clean` and `untracked_present` in `run_metadata.json`.
+
+All committed runs were logged before a fix that snapshots the codebook before the encoder-code distances are computed. Their `encoder_to_code` and `code_to_encoder` columns for plain VQ and restart use the codebook after the optimiser step; on the smoke config the fix changes those two columns by at most 0.0031 and leaves every other column unchanged. No number in this README uses them.
 
 ## Method
 
@@ -135,10 +169,12 @@ lucidrains' [vector-quantize-pytorch](https://github.com/lucidrains/vector-quant
 - Factorised l2-normalised codes used fewer codes than plain VQ at K=512 (-0.342, per-seed differences from -0.656 to -0.156, negative in all three seeds). The gain at K=8192 is 4.6 percentage points of usage.
 - Restart did not keep the 8192-code book alive in every seed: seed 2 ends with 2154 dead codes and the variant has the widest PSNR spread in the table (22.11 +- 1.2 dB).
 - A learning rate of 1e-2 collapsed vq, ema and fsq to one code in the sweep (see above).
+- A standard-normal codebook made plain VQ collapse further (0.2 % to 1.2 % test usage), and a k-means codebook did not stop usage from falling below 5 % within the first 100 steps (see [Codebook initialisation](#codebook-initialisation)).
 
 ## Limitations
 
-- Fashion-MNIST only, 28x28 grayscale, 3 seeds, one step budget. The CIFAR-10 runs and the initialisation ablation are `pending`.
+- Fashion-MNIST only, 28x28 grayscale, 3 seeds, one step budget. The CIFAR-10 runs are `pending`.
+- The initialisation ablation covers plain VQ only. Whether a different initialisation changes the collapse of EMA is untested.
 - Single-level latent, no generative prior and no sampling. An autoregressive prior over the indices is future work and a different project.
 - The study uses 3e-3 for every variant, the rate with the lowest validation MSE in a one-seed sweep at K=512 (`uv run vqstudy study --config configs/lr_sweep_cpu.yaml`, then `uv run python scripts/select_learning_rates.py`). One seed and one codebook size: the choice may not be best at K=8192.
 - Restart and EMA add hyperparameters and compute that the equal step budget hides. Wall-clock per step is logged in every run.
